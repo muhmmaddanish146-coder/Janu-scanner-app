@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Janu Scanner</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
+    body { background: #0b0f17; color: #f8fafc; padding: 14px; padding-bottom: 70px; }
+    .header {
+      background: #131c2e; border: 1px solid #24334d; border-radius: 14px;
+      padding: 14px; display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 14px; gap: 10px;
+    }
+    .title { font-size: 18px; font-weight: bold; }
+    .sub { font-size: 12px; color: #94a3b8; margin-top: 3px; }
+    .btn {
+      background: #16a34a; color: #fff; border: none; border-radius: 10px;
+      padding: 10px 14px; font-weight: bold; font-size: 13px; cursor: pointer;
+    }
+    .card {
+      background: #131c2e; border: 1px solid #24334d; border-radius: 14px;
+      padding: 14px; margin-bottom: 10px;
+    }
+    .row { display: flex; justify-content: space-between; align-items: center; }
+    .coin { font-size: 16px; font-weight: bold; color: #4ade80; }
+    .badge {
+      background: rgba(74, 222, 128, 0.15); color: #4ade80;
+      font-size: 11px; font-weight: bold; padding: 3px 8px; border-radius: 6px; margin-left: 6px;
+    }
+    .info { display: flex; justify-content: space-between; margin-top: 10px; font-size: 13px; color: #cbd5e1; }
+    .empty, .note {
+      margin-top: 14px; padding: 12px; border-radius: 12px;
+      background: #111827; color: #94a3b8; font-size: 12px; line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <div class="title">Janu Scanner</div>
+      <div class="sub" id="scanMeta">Binance USDT • Auto-refresh 30s</div>
+    </div>
+    <button class="btn" onclick="loadSignals()">Refresh</button>
+  </div>
+
+  <div id="appList"></div>
+
+  <div class="note">
+    Disclaimer: Yeh sirf market scanner interface hai, financial advice nahi. Trade se pehle khud check karein.
+  </div>
+
+  <script>
+    const SOURCES = [
+      "http://127.0.0.1:8080/signals.json",
+      "signals.json"
+    ];
+
+    async function fetchSignalsJson() {
+      for (const base of SOURCES) {
+        try {
+          const res = await fetch(`${base}?t=${Date.now()}`, { cache: "no-store" });
+          if (res.ok) return await res.json();
+        } catch (_) {}
+      }
+      throw new Error("signals.json not reachable");
+    }
+
+    async function loadSignals() {
+      const el = document.getElementById("appList");
+      const meta = document.getElementById("scanMeta");
+      try {
+        const data = await fetchSignalsJson();
+        meta.textContent = `Last scan: ${data.updated_at || "Live"} • Auto 30s`;
+
+        if (!data.signals || data.signals.length === 0) {
+          el.innerHTML = `<div class="empty">Abhi koi LONG WATCH signal nahi mila. Agle 15m scan ka intezar karein.</div>`;
+          return;
+        }
+
+        el.innerHTML = data.signals.map(item => `
+          <div class="card">
+            <div class="row">
+              <div>
+                <span class="coin">${item.symbol}</span>
+                <span class="badge">${item.tag || "LONG WATCH"}</span>
+              </div>
+              <b>$${item.price}</b>
+            </div>
+            <div class="info">
+              <span>RSI: <b>${item.rsi}</b></span>
+              <span>Vol: <b>${item.vol}</b></span>
+              <span>${item.time}</span>
+            </div>
+          </div>
+        `).join("");
+      } catch (err) {
+        meta.textContent =
